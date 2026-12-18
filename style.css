@@ -1,0 +1,35 @@
+/* --- CARD EFFECT SCROLL & LAYOUT --- */
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.card-skill {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(243, 198, 105, 0.55) rgba(15, 23, 42, 0.35);
+  -webkit-overflow-scrolling: touch;
+}
+
+.card-skill::-webkit-scrollbar {
+  width: 5px;
+}
+
+.card-skill::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.35);
+  border-radius: 999px;
+}
+
+.card-skill::-webkit-scrollbar-thumb {
+  background: rgba(243, 198, 105, 0.55);
+  border-radius: 999px;
+}
+
+.card-skill::-webkit-scrollbar-thumb:hover {
+  background: rgba(243, 198, 105, 0.85);
+}

@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鳴潮：対決 TCG 3D/2D - 男漂預組 (2)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<link rel="stylesheet" href="style.css">
+<style>
+  :root {
+    --bg-dark: #06080c;
+    --panel-bg: rgba(15, 21, 32, 0.88);
+    --panel-2d-bg: rgba(20, 26, 36, 0.94);
+    --border-color: #2a374a;
+    --accent-gold: #f3c669;
+    --accent-cyan: #38bdf8;
+    --red-color: #f87171;
+    --green-color: #4ade80;
+    --blue-color: #60a5fa;
+    --text-main: #f1f5f9;
+    --text-sub: #94a3b8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg-dark);
+    color: var(--text-main);
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  /* 3D Canvas Background */
+  #canvas-container {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    z-index: 1;
+  }
+  body.mode-2d #canvas-container {
+    display: none;
+  }
+
+  /* Hover Tooltip for 3D Zones */
+  #hover-tooltip {
+    position: fixed;
+    display: none;
+    background: rgba(10, 15, 26, 0.92);
+    border: 1px solid var(--accent-cyan);
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: bold;
+    pointer-events: none;
+    z-index: 200;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
+    white-space: nowrap;
+  }
+
+  /* Center Warning / Info Toast */
+  #center-toast {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.92);
+    background: rgba(127, 29, 29, 0.94);
+    border: 2px solid var(--red-color);
+    color: #ffffff;
+    padding: 14px 28px;
+    border-radius: 10px;
+    font-size: 1.15rem;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    pointer-events: none;
+    z-index: 1500;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.85), 0 0 18px rgba(248, 113, 113, 0.45);
+    opacity: 0;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    white-space: nowrap;
+  }
+  #center-toast.info {
+    background: rgba(14, 116, 144, 0.95);
+    border-color: var(--accent-cyan);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.85), 0 0 18px rgba(56, 189, 248, 0.5);
+  }
+  #center-toast.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+
+  /* Turn Cut-in Banner */
+  #turn-banner {
+    position: fixed;
+    top: 44%;
+    left: 0;
+    width: 100vw;
+    padding: 14px 0;
+    text-align: center;
+    background: linear-gradient(90deg, transparent 0%, rgba(14, 116, 144, 0.92) 22%, rgba(2, 132, 199, 0.96) 50%, rgba(14, 116, 144, 0.92) 78%, transparent 100%);
+    border-top: 2px solid var(--accent-cyan);
+    border-bottom: 2px solid var(--accent-gold);
+    color: #ffffff;
+    font-size: 1.65rem;
+    font-weight: 900;
+    letter-spacing: 0.16em;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+    z-index: 1400;
+    opacity: 0;
+    transform: scaleX(0.85);
+    transition: opacity 0.22s ease, transform 0.25s ease;
+  }
+  #turn-banner.enemy {
+    background: linear-gradient(90deg, transparent 0%, rgba(157, 23, 77, 0.92) 22%, rgba(219, 39, 119, 0.96) 50%, rgba(157, 23, 77, 0.92) 78%, transparent 100%);
+    border-top-color: #f472b6;
+    border-bottom-color: var(--accent-gold);
+  }
+  #turn-banner.show {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  /* HUD / Main Shell */
+  #hud {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  body.mode-2d #hud {
+    position: static;
+    pointer-events: auto;
+  }
+
+  header {
+    background: linear-gradient(180deg, rgba(6,8,12,0.96) 0%, rgba(6,8,12,0.82) 100%);
+    padding: 8px 16px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    border-bottom: 1px solid var(--border-color);
+    pointer-events: auto;
+    flex-shrink: 0;
+  }
+  .header-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .game-title { font-weight: bold; color: var(--accent-gold); font-size: 1rem; text-shadow: 0 0 8px rgba(243,198,105,0.4); }
+  .phase-badge {
+    background: var(--accent-cyan); color: #000;
+    padding: 4px 12px; border-radius: 12px; font-weight: bold; font-size: 0.82rem;
+    white-space: nowrap;
+  }
+  .rps-indicator { font-size: 0.72rem; display: flex; gap: 8px; color: var(--text-sub); }
+  .rps-red { color: var(--red-color); }
+  .rps-green { color: var(--green-color); }
+  .rps-blue { color: var(--blue-color); }
+
+  .rps-triangle-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 10px;
+    border-radius: 8px;
+    background: rgba(12, 18, 30, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    line-height: 1.1;
+  }
+  .rps-tri-title {
+    font-size: 0.65rem;
+    color: var(--text-sub);
+    letter-spacing: 0.04em;
+    margin-bottom: 2px;
+  }
+  .rps-tri-diagram {
+    position: relative;
+    width: 76px;
+    height: 44px;
+  }
+  .rps-node {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #ffffff;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+  }
+  .rps-node-red {
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #e53935;
+    border: 1px solid #ff8a80;
+  }
+  .rps-node-green {
+    bottom: 1px;
+    left: 4px;
+    background: #2e7d32;
+    border: 1px solid #a5d6a7;
+  }
+  .rps-node-blue {
+    bottom: 1px;
+    right: 4px;
+    background: #1565c0;
+    border: 1px solid #90caf9;
+  }
+  .rps-arrow {
+    position: absolute;
+    font-size: 0.68rem;
+    color: rgba(255, 255, 255, 0.82);
+    pointer-events: none;
+  }
+  .rps-arrow-rg {
+    top: 11px;
+    right: 11px;
+  }
+  .rps-arrow-gb {
+    bottom: -1px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .rps-arrow-br {
+    top: 11px;
+    left: 11px;
+  }
+
+  /* 3D Overlay Controls */
+  #hud-3d-layer {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    pointer-events: none;
+  }
+  body.mode-2d #hud-3d-layer {
+    display: none;
+  }
+
+  .status-panel {
+    position: absolute;
+    background: var(--panel-bg);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 14px;
+    pointer-events: auto;
+    min-width: 225px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.6);
+  }
+  .status-panel.active {
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 15px rgba(56, 189, 248, 0.35);
+  }
+  #cpu-panel { top: 12px; left: 14px; }
+  #player-panel { bottom: 14px; left: 14px; }
+
+  .life-counter { font-size: 1.35rem; font-weight: bold; color: var(--red-color); margin: 2px 0; }
+  .resource-val { font-size: 0.78rem; color: var(--accent-cyan); }
+  .zone-mini { font-size: 0.72rem; color: var(--text-sub); margin-top: 4px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .zone-link { color: var(--accent-gold); text-decoration: underline; cursor: pointer; }
+  .zone-link-cyan { color: var(--accent-cyan); text-decoration: underline; cursor: pointer; }
+
+  #camera-controls {
+    position: absolute;
+    top: 12px; right: 14px;
+    display: flex; gap: 6px;
+    pointer-events: auto;
+  }
+
+  #log-box-3d {
+    position: absolute;
+    right: 14px; top: 52px;
+    width: 270px; height: 175px;
+    background: rgba(8, 12, 18, 0.84);
+    backdrop-filter: blur(4px);
+    border: 1px solid var(--border-color);
+    border-radius: 6px; padding: 8px; font-size: 0.7rem;
+    overflow-y: auto; pointer-events: auto;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+
+  #center-action-bar-3d {
+    position: absolute;
+    top: 50%; right: 24px;
+    transform: translateY(-50%);
+    background: rgba(10, 15, 24, 0.9);
+    border: 1px solid var(--accent-gold);
+    border-radius: 10px;
+    padding: 12px 16px;
+    text-align: center;
+    pointer-events: auto;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.7);
+  }
+
+  /* Live Advisor Panel */
+  #live-advisor-panel {
+    position: absolute;
+    left: 14px;
+    top: 175px;
+    width: 265px;
+    background: rgba(10, 18, 30, 0.9);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--accent-gold);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.72rem;
+    pointer-events: auto;
+    z-index: 15;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+  }
+  body.mode-2d #live-advisor-panel {
+    top: 50%;
+    left: 24px;
+    transform: translateY(-50%);
+    z-index: 120;
+  }
+  .advisor-title {
+    font-weight: bold;
+    color: var(--accent-gold);
+    font-size: 0.74rem;
+    margin-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* 2D Board Layout */
+  #board-2d {
+    display: none;
+    flex: 1;
+    grid-template-rows: 1fr auto 1fr;
+    gap: 8px;
+    padding: 10px;
+    background: radial-gradient(circle at center, #151d2a 0%, #06080c 100%);
+    position: relative;
+    overflow: hidden;
+  }
+  body.mode-2d #board-2d {
+    display: grid;
+  }
+
+  .player-section-2d {
+    display: grid;
+    grid-template-columns: 190px 1fr 165px;
+    gap: 12px;
+    background: var(--panel-2d-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 8px;
+    min-height: 0;
+  }
+  .player-section-2d.active {
+    border-color: var(--accent-cyan);
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.2);
+  }
+
+  .player-info-2d {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: rgba(0,0,0,0.35);
+    padding: 8px;
+    border-radius: 6px;
+  }
+
+  .char-zone-2d {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    padding: 8px 0;
+  }
+
+  .char-slot-2d {
+    width: 112px; height: 136px;
+    border: 1px dashed var(--border-color);
+    border-radius: 6px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.22);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+  }
+  .char-slot-2d.back { transform: translateY(6px) scale(0.96); opacity: 0.92; }
+  .char-slot-2d.back::after {
+    content: "BACK"; position: absolute; top: -8px;
+    background: var(--border-color); color: #fff; font-size: 0.6rem;
+    padding: 1px 5px; border-radius: 3px; z-index: 2;
+  }
+  .char-slot-2d.leader { border-color: var(--accent-gold); z-index: 10; }
+  #player-char-zone-2d .char-slot-2d.leader {
+    transform: translateY(-10px) scale(1.04);
+    box-shadow: 0 8px 16px rgba(243, 198, 105, 0.25);
+  }
+  #cpu-char-zone-2d .char-slot-2d.leader {
+    transform: translateY(10px) scale(1.04);
+    box-shadow: 0 -8px 16px rgba(243, 198, 105, 0.25);
+  }
+  .char-slot-2d.leader::after {
+    content: "LEADER (出撃中)"; position: absolute; top: -10px;
+    background: var(--accent-gold); color: #000; font-size: 0.62rem; font-weight: bold;
+    padding: 1px 6px; border-radius: 3px; z-index: 2;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+
+  .zone-info-2d {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 0.76rem;
+    justify-content: center;
+  }
+  .zone-box-2d {
+    background: rgba(0,0,0,0.42);
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid rgba(255,255,255,0.06);
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .zone-box-2d:hover {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: var(--accent-cyan);
+  }
+
+  #arena-2d {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.48);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 8px 20px;
+    min-height: 118px;
+  }
+  .action-slot-2d {
+    width: 112px; height: 106px;
+    border: 2px dashed var(--border-color);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #log-box-2d {
+    position: absolute;
+    right: 18px; top: 14px;
+    width: 265px; height: 155px;
+    background: rgba(0,0,0,0.86);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 0.72rem;
+    overflow-y: auto;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .log-entry { line-height: 1.25; }
+  .log-highlight { color: var(--accent-gold); }
+  .log-damage { color: var(--red-color); }
+
+  /* Bottom Hand Container */
+  #hand-container {
+    background: linear-gradient(0deg, rgba(6,8,12,0.97) 0%, rgba(6,8,12,0.85) 100%);
+    padding: 8px 16px 10px;
+    border-top: 1px solid var(--border-color);
+    pointer-events: auto;
+    display: flex; flex-direction: column; gap: 6px;
+    flex-shrink: 0;
+  }
+  .hand-header-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .hand-title { font-size: 0.78rem; color: var(--text-sub); }
+  #controls { display: flex; gap: 8px; align-items: center; }
+
+  .hand-cards {
+    display: flex; gap: 10px; overflow-x: auto; padding: 6px 4px 4px;
+    min-height: 120px; justify-content: center;
+  }
+  body.mode-2d .hand-cards {
+    justify-content: flex-start;
+    min-height: 112px;
+  }
+  .hand-cards .card { width: 100px; height: 116px; flex-shrink: 0; }
+
+  .card {
+    width: 100%; height: 100%; border-radius: 6px; padding: 6px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    font-size: 0.72rem; cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.6);
+    transition: transform 0.2s, box-shadow 0.2s; position: relative; overflow: hidden;
+    text-align: left;
+  }
+  .card:hover { transform: translateY(-6px) scale(1.03); z-index: 20; }
+  .card.face-down {
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 2px solid #334155;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-sub); font-weight: bold;
+  }
+  .card.face-down::after { content: "鳴潮"; font-size: 1.1rem; opacity: 0.35; }
+  .card[data-color="赤"] { background: linear-gradient(135deg, #881b1b, #450a0a); border: 1px solid #ef4444; }
+  .card[data-color="緑"] { background: linear-gradient(135deg, #165b31, #052e16); border: 1px solid #22c55e; }
+  .card[data-color="青"] { background: linear-gradient(135deg, #1e3f99, #172554); border: 1px solid #3b82f6; }
+  .card.char-card { background: linear-gradient(135deg, #312e81, #1e1b4b); border: 1px solid #6366f1; }
+
+  .card-header { display: flex; justify-content: space-between; font-weight: bold; }
+  .card-title { font-weight: bold; font-size: 0.75rem; margin-top: 2px; }
+  .card-tags { font-size: 0.55rem; color: var(--accent-gold); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-stats { display: flex; justify-content: space-between; margin-top: 2px; background: rgba(0,0,0,0.4); padding: 2px 4px; border-radius: 3px; }
+  .card-skill { font-size: 0.58rem; color: #e2e8f0; margin-top: 2px; line-height: 1.15; }
+
+  .btn {
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    color: #fff; border: 1px solid var(--accent-cyan);
+    padding: 6px 12px; border-radius: 5px; cursor: pointer;
+    font-weight: bold; font-size: 0.78rem; transition: all 0.2s;
+  }
+  .btn:hover:not(:disabled) { background: var(--accent-cyan); color: #000; }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; border-color: #444; }
+  .btn-gold { border-color: var(--accent-gold); color: var(--accent-gold); }
+  .btn-gold:hover:not(:disabled) { background: var(--accent-gold); color: #000; }
+  .btn-sm { padding: 4px 8px; font-size: 0.7rem; }
+
+  /* Modals */
+  .modal-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.82); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; z-index: 1000;
+    pointer-events: auto;
+  }
+  .modal-content {
+    background: rgba(18, 24, 36, 0.96); border: 2px solid var(--accent-cyan);
+    padding: 20px; border-radius: 10px; max-width: 740px; width: 94%; text-align: center;
+    max-height: 88vh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+  }
+  .modal-title { font-size: 1.1rem; color: var(--accent-gold); margin-bottom: 12px; }
+  .modal-cards { display: flex; gap: 10px; justify-content: center; margin: 15px 0; flex-wrap: wrap; }
+  .modal-cards .card { width: 122px; height: 152px; }
+
+  .stacked-card-info {
+    background: rgba(0,0,0,0.45); border: 1px solid var(--border-color);
+    border-radius: 6px; padding: 8px; margin-bottom: 8px; text-align: left;
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+<div id="hover-tooltip"></div>
+<div id="center-toast"></div>
+<div id="turn-banner">YOUR TURN</div>
+
+<div id="hud">
+  <header>
+    <div class="header-left">
+      <div class="game-title">鳴潮：対決 TCG - 男漂預組 (2)</div>
+      <button class="btn btn-sm btn-gold" id="view-toggle-btn" onclick="toggleViewMode()">2D空間へ切替</button>
+      <button class="btn btn-sm btn-gold" id="advice-toggle-btn" onclick="toggleAdviceMode()">アドバイス: ON</button>
+    </div>
+    <div class="rps-indicator rps-triangle-box" title="三つどもえ相性">
+      <div class="rps-tri-title">三つどもえ</div>
+      <div class="rps-tri-diagram" aria-label="赤＞緑＞青＞赤">
+        <span class="rps-node rps-node-red">赤</span>
+        <span class="rps-node rps-node-green">緑</span>
+        <span class="rps-node rps-node-blue">青</span>
+        <span class="rps-arrow rps-arrow-rg">↖</span>
+        <span class="rps-arrow rps-arrow-gb">→</span>
+        <span class="rps-arrow rps-arrow-br">↙</span>
+      </div>
+    </div>
+    <div id="phase-display" class="phase-badge">初期リーダー選択</div>
+  </header>
+
+  <!-- 3D HUD Layer -->
+  <div id="hud-3d-layer">
+    <div class="status-panel" id="cpu-panel">
+      <div><strong id="cpu-name-label-3d">CPU (ライバル)</strong></div>
+      <div class="life-counter" id="cpu-life-3d">♥ 20</div>
+      <div class="resource-val">
+        <span class="zone-link-cyan" onclick="openConcertoModal('cpu')">協奏: <span id="cpu-concerto-3d">0</span></span> | 手札: <span id="cpu-hand-count-3d">5</span>枚
+      </div>
+      <div class="zone-mini">
+        <span class="zone-link" onclick="openCharDeckModal('cpu')">キャラ山札:<span id="cpu-chardeck-count-3d">12</span></span>
+        <span class="zone-link" onclick="openDeckInfoModal('cpu')">山札:<span id="cpu-deck-count-3d">35</span></span>
+        <span class="zone-link-cyan" onclick="openTrashModal('cpu')">トラッシュ:<span id="cpu-trash-count-3d">0</span></span>
+      </div>
+    </div>
+
+    <div class="status-panel active" id="player-panel">
+      <div><strong id="player-name-label-3d">あなた (男漂預組)</strong></div>
+      <div class="life-counter" id="player-life-3d">♥ 20</div>
+      <div class="resource-val">
+        <span class="zone-link-cyan" onclick="openConcertoModal('player')">協奏: <span id="player-concerto-3d">0</span></span> | 手札: <span id="player-hand-count-3d">5</span>枚
+      </div>
+      <div class="zone-mini">
+        <span class="zone-link" onclick="openCharDeckModal('player')">キャラ山札:<span id="player-chardeck-count-3d">12</span></span>
+        <span class="zone-link" onclick="openDeckInfoModal('player')">山札:<span id="player-deck-count-3d">35</span></span>
+        <span class="zone-link-cyan" onclick="openTrashModal('player')">トラッシュ:<span id="player-trash-count-3d">0</span></span>
+      </div>
+    </div>
+
+    <div id="camera-controls">
+      <button class="btn btn-sm" onclick="setCameraView('default')">標準視点</button>
+      <button class="btn btn-sm" onclick="setCameraView('top')">真上視点</button>
+      <button class="btn btn-sm" onclick="setCameraView('arena')">アリーナアップ</button>
+    </div>
+
+    <div id="log-box-3d"></div>
+
+    <div id="center-action-bar-3d">
+      <div id="arena-status-3d" style="font-weight:bold; color:var(--accent-gold); margin-bottom:8px; font-size:0.82rem;">対抗フェイズ準備</div>
+      <button class="btn btn-gold" id="main-action-btn-3d" onclick="handleMainButtonClick()">行動確定</button>
+    </div>
+  </div>
+
+  <!-- 2D Board Layer -->
+  <div id="board-2d">
+    <div class="player-section-2d" id="cpu-section-2d">
+      <div class="player-info-2d">
+        <div><strong id="cpu-name-label-2d">CPU (ライバル)</strong></div>
+        <div class="life-counter" id="cpu-life-2d">♥ 20</div>
+        <div class="resource-val">協奏: <span id="cpu-concerto-2d">0</span> | 手札: <span id="cpu-hand-count-2d">5</span>枚</div>
+      </div>
+      <div class="char-zone-2d" id="cpu-char-zone-2d"></div>
+      <div class="zone-info-2d">
+        <div class="zone-box-2d" onclick="openCharDeckModal('cpu')">キャラデッキ: <span id="cpu-chardeck-count-2d">12</span>枚</div>
+        <div class="zone-box-2d" onclick="openDeckInfoModal('cpu')">山札: <span id="cpu-deck-count-2d">35</span></div>
+        <div class="zone-box-2d" onclick="openTrashModal('cpu')">トラッシュ: <span id="cpu-trash-count-2d">0</span></div>
+        <div class="zone-box-2d" onclick="openConcertoModal('cpu')">協奏エリア: <span id="cpu-concerto-zone-2d">0</span></div>
+      </div>
+    </div>
+
+    <div id="arena-2d">
+      <div class="action-slot-2d" id="cpu-action-slot-2d" onclick="openArenaCardModal('cpu')">
+        <span style="font-size: 0.75rem; color: var(--text-sub);">相手アクション</span>
+      </div>
+      <div style="text-align: center;">
+        <div id="arena-status-2d" style="font-weight: bold; color: var(--accent-gold); margin-bottom: 6px; font-size: 0.85rem;">対抗フェイズ準備</div>
+        <button class="btn btn-gold" id="main-action-btn-2d" onclick="handleMainButtonClick()">行動確定</button>
+      </div>
+      <div class="action-slot-2d" id="player-action-slot-2d" onclick="openArenaCardModal('player')">
+        <span style="font-size: 0.75rem; color: var(--text-sub);">自分アクション</span>
+      </div>
+    </div>
+
+    <div class="player-section-2d active" id="player-section-2d">
+      <div class="player-info-2d">
+        <div><strong id="player-name-label-2d">あなた (男漂預組)</strong></div>
+        <div class="life-counter" id="player-life-2d">♥ 20</div>
+        <div class="resource-val">協奏: <span id="player-concerto-2d">0</span> | 手札: <span id="player-hand-count-2d">5</span>枚</div>
+      </div>
+      <div class="char-zone-2d" id="player-char-zone-2d"></div>
+      <div class="zone-info-2d">
+        <div class="zone-box-2d" onclick="openCharDeckModal('player')">キャラデッキ: <span id="player-chardeck-count-2d">12</span>枚</div>
+        <div class="zone-box-2d" onclick="openDeckInfoModal('player')">山札: <span id="player-deck-count-2d">35</span></div>
+        <div class="zone-box-2d" onclick="openTrashModal('player')">トラッシュ: <span id="player-trash-count-2d">0</span></div>
+        <div class="zone-box-2d" onclick="openConcertoModal('player')">協奏エリア: <span id="player-concerto-zone-2d">0</span></div>
+      </div>
+    </div>
+
+    <div id="log-box-2d"></div>
+  </div>
+
+  <!-- Live Advisor Panel -->
+  <div id="live-advisor-panel">
+    <div class="advisor-title">
+      <span>★ リアルタイムアドバイス</span>
+    </div>
+    <div id="live-advisor-body"></div>
+  </div>
+
+  <!-- Shared Bottom Hand Container -->
+  <div id="hand-container">
+    <div class="hand-header-bar">
+      <div class="hand-title">手札 (アクションカード) ※盤面のカード・協奏エリア・トラッシュ・キャラをクリックで詳細確認</div>
+      <div id="controls">
+        <button class="btn" id="charge-btn" onclick="toggleChargeMode()">協奏チャージ</button>
+        <button class="btn" id="switch-btn" onclick="toggleSwitchMode()">キャラ位置切り替え</button>
+        <button class="btn" id="lvlup-btn" onclick="openLevelUpModal()">レベルアップ</button>
+      </div>
+    </div>
+    <div class="hand-cards" id="player-hand"></div>
+  </div>
+</div>
+
+<div id="modal-overlay" class="modal-overlay" style="display: none;">
+  <div class="modal-content" id="modal-content"></div>
+</div>
+
+<script src="js/cards.js"></script>
+<script src="js/game.js"></script>
+<script src="js/scene3d.js"></script>
+<script src="js/view2d.js"></script>
+<script src="js/advisor.js"></script>
+</body>
+</html>
