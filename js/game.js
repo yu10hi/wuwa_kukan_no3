@@ -2,6 +2,7 @@
 let gameState = {
   viewMode: '3d', // '3d' | '2d'
   adviceEnabled: true,
+  logEnabled: true,
   phase: 'LEADER_SELECT',
   turn: 1,
   firstPlayer: 'player',
@@ -138,6 +139,35 @@ function toggleViewMode() {
   const label = gameState.viewMode === '2d' ? '2D盤面表示' : '3D空間表示';
   log(`表示モードを【${label}】に切り替えました。`, 'highlight');
   renderUI();
+}
+
+
+function applyLogVisibility() {
+  const enabled = gameState.logEnabled !== false;
+  document.body.classList.toggle('log-hidden', !enabled);
+  const log3d = document.getElementById('log-box-3d');
+  const log2d = document.getElementById('log-box-2d');
+  if (log3d) {
+    const parent3d = log3d.closest('#log-panel, .log-panel, .log-container') || log3d;
+    parent3d.style.display = enabled ? '' : 'none';
+  }
+  if (log2d) {
+    const parent2d = log2d.closest('#log-panel, .log-panel, .log-container') || log2d;
+    parent2d.style.display = enabled ? '' : 'none';
+  }
+  const btn = document.getElementById('log-toggle-btn');
+  if (btn) {
+    btn.textContent = enabled ? 'ログ: ON' : 'ログ: OFF';
+  }
+}
+
+function toggleLogMode() {
+  const next = !(gameState.logEnabled !== false);
+  gameState.logEnabled = next;
+  applyLogVisibility();
+  if (next) {
+    log('ログ表示を【ON】にしました。', 'highlight');
+  }
 }
 
 function toggleAdviceMode() {
@@ -620,7 +650,25 @@ function initGame() {
   if (typeof updateLiveAdvisorUI === 'function') {
     updateLiveAdvisorUI();
   }
+  ensureLogToggleButton();
+  applyLogVisibility();
   showLeaderSelectModal();
+}
+
+function ensureLogToggleButton() {
+  if (document.getElementById('log-toggle-btn')) return;
+  const adviceBtn = document.getElementById('advice-toggle-btn');
+  const viewBtn = document.getElementById('view-toggle-btn');
+  const anchor = adviceBtn || viewBtn;
+  const btn = document.createElement('button');
+  btn.id = 'log-toggle-btn';
+  btn.className = 'btn btn-sm';
+  btn.type = 'button';
+  btn.textContent = gameState.logEnabled === false ? 'ログ: OFF' : 'ログ: ON';
+  btn.onclick = () => toggleLogMode();
+  if (anchor && anchor.parentNode) {
+    anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+  }
 }
 
 function showLeaderSelectModal() {
@@ -710,6 +758,7 @@ function appendLogToBox(box, msg, type = '') {
 }
 
 function log(msg, type = '') {
+  if (gameState.logEnabled === false) return;
   appendLogToBox(document.getElementById('log-box-3d'), msg, type);
   appendLogToBox(document.getElementById('log-box-2d'), msg, type);
 }
