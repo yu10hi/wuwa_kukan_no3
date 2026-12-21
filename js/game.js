@@ -650,9 +650,94 @@ function initGame() {
   if (typeof updateLiveAdvisorUI === 'function') {
     updateLiveAdvisorUI();
   }
+  ensureMobileResponsiveCSS();
   ensureLogToggleButton();
   applyLogVisibility();
   showLeaderSelectModal();
+}
+
+
+function ensureMobileResponsiveCSS() {
+  if (document.getElementById('mobile-responsive-fix-style')) return;
+  const style = document.createElement('style');
+  style.id = 'mobile-responsive-fix-style';
+  style.textContent = `
+@media (max-width: 768px) {
+  body {
+    overflow-x: hidden;
+  }
+  /* Top bar / header compactness on mobile only */
+  header, .top-bar, .header-bar, #top-bar, .hud-top {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+    padding: 4px 6px !important;
+  }
+  /* Prevent narrow vertical text wrapping on title & top buttons */
+  h1, .game-title, #game-title {
+    font-size: 0.78rem !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    max-width: 34vw;
+  }
+  /* Camera & log toggle bar: compact, no overlap with CPU label */
+  #log-toggle-btn,
+  button[class*="btn"] {
+    white-space: nowrap !important;
+  }
+  .camera-controls, .view-controls, .toolbar-right, [class*="camera"] {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+    max-width: 100% !important;
+  }
+  #log-toggle-btn {
+    font-size: 0.68rem !important;
+    padding: 3px 6px !important;
+    min-width: auto !important;
+  }
+  /* Left vertical button column (2D切替 / アドバイス等) */
+  .side-controls, .left-controls, .mode-controls {
+    width: auto !important;
+    max-width: 74px !important;
+    gap: 4px !important;
+  }
+  .side-controls .btn, .left-controls .btn, .mode-controls .btn {
+    font-size: 0.64rem !important;
+    padding: 4px 5px !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    word-break: keep-all !important;
+  }
+  /* Action phase vertical buttons (協奏チャージ / キャラ位置切替 / レベルアップ) */
+  #charge-btn, #switch-btn, #lvlup-btn {
+    writing-mode: horizontal-tb !important;
+    font-size: 0.68rem !important;
+    padding: 5px 7px !important;
+    white-space: nowrap !important;
+  }
+  /* Player / CPU panels */
+  #cpu-panel, #player-panel {
+    max-width: 62vw !important;
+    font-size: 0.74rem !important;
+    padding: 6px 8px !important;
+    z-index: 2;
+  }
+  /* Hand cards horizontal scroll on mobile so they don't clip */
+  #player-hand {
+    gap: 6px !important;
+    padding: 4px 6px 8px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #player-hand .card {
+    flex: 0 0 112px !important;
+    width: 112px !important;
+    min-width: 112px !important;
+    height: 148px !important;
+    font-size: 0.62rem !important;
+  }
+}
+`;
+  (document.head || document.documentElement).appendChild(style);
 }
 
 function findCameraBarAnchor() {
@@ -679,6 +764,7 @@ function ensureLogToggleButton() {
 
   btn.className = anchor ? anchor.className : 'btn btn-sm';
   btn.textContent = gameState.logEnabled === false ? 'ログ: OFF' : 'ログ: ON';
+  btn.style.flexShrink = '0';
 
   if (anchor && anchor.parentNode) {
     if (btn.parentNode !== anchor.parentNode || btn.nextSibling !== anchor) {
@@ -845,6 +931,7 @@ function renderUI() {
   if (typeof updateLiveAdvisorUI === 'function') {
     updateLiveAdvisorUI();
   }
+  ensureMobileResponsiveCSS();
   ensureLogToggleButton();
   applyLogVisibility();
 }
