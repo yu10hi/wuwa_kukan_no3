@@ -655,19 +655,43 @@ function initGame() {
   showLeaderSelectModal();
 }
 
+function findCameraBarAnchor() {
+  const candidates = Array.from(document.querySelectorAll('button, [role="button"], .btn'));
+  const standardCamBtn = candidates.find(el => (el.textContent || '').replace(/\s+/g, '').includes('標準視点'));
+  if (standardCamBtn) return standardCamBtn;
+  const topCamBtn = candidates.find(el => (el.textContent || '').replace(/\s+/g, '').includes('真上視点'));
+  if (topCamBtn) return topCamBtn;
+  const arenaCamBtn = candidates.find(el => (el.textContent || '').replace(/\s+/g, '').includes('アリーナアップ'));
+  if (arenaCamBtn) return arenaCamBtn;
+  return null;
+}
+
 function ensureLogToggleButton() {
-  if (document.getElementById('log-toggle-btn')) return;
+  let btn = document.getElementById('log-toggle-btn');
+  const anchor = findCameraBarAnchor();
+
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.id = 'log-toggle-btn';
+    btn.type = 'button';
+    btn.onclick = () => toggleLogMode();
+  }
+
+  btn.className = anchor ? anchor.className : 'btn btn-sm';
+  btn.textContent = gameState.logEnabled === false ? 'ログ: OFF' : 'ログ: ON';
+
+  if (anchor && anchor.parentNode) {
+    if (btn.parentNode !== anchor.parentNode || btn.nextSibling !== anchor) {
+      anchor.parentNode.insertBefore(btn, anchor);
+    }
+    return;
+  }
+
   const adviceBtn = document.getElementById('advice-toggle-btn');
   const viewBtn = document.getElementById('view-toggle-btn');
-  const anchor = adviceBtn || viewBtn;
-  const btn = document.createElement('button');
-  btn.id = 'log-toggle-btn';
-  btn.className = 'btn btn-sm';
-  btn.type = 'button';
-  btn.textContent = gameState.logEnabled === false ? 'ログ: OFF' : 'ログ: ON';
-  btn.onclick = () => toggleLogMode();
-  if (anchor && anchor.parentNode) {
-    anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+  const fallbackAnchor = adviceBtn || viewBtn;
+  if (fallbackAnchor && fallbackAnchor.parentNode && !btn.parentNode) {
+    fallbackAnchor.parentNode.insertBefore(btn, fallbackAnchor);
   }
 }
 
@@ -821,6 +845,8 @@ function renderUI() {
   if (typeof updateLiveAdvisorUI === 'function') {
     updateLiveAdvisorUI();
   }
+  ensureLogToggleButton();
+  applyLogVisibility();
 }
 
 function renderHand() {
